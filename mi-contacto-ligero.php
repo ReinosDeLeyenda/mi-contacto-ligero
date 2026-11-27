@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com/ReinosDeLeyenda/mi-contacto-ligero
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.10
+ * Version: 1.0.11
  * Author: Reinos de Leyenda
  */
 
@@ -44,6 +44,59 @@ class Mi_Contacto_Ligero {
 
     private function obtener_ip() {
         return $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+
+    private function bloquear_ip_actual($motivo = '') {
+        $ip = $this->obtener_ip();
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return;
+        }
+        $bloqueadas = get_option($this->blocked_ips_option, []);
+        if (!in_array($ip, $bloqueadas, true)) {
+            $bloqueadas[] = $ip;
+            update_option($this->blocked_ips_option, $bloqueadas);
+        }
+    }
+
+    private function consultar_intel_ip($ip) {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return ['asn' => 'Red local / Privada', 'isp' => 'N/A', 'country' => 'Local', 'abuse' => 'N/A'];
+        }
+        $cache_key = 'mcl_ip_intel_' . md5($ip);
+        $cached = get_transient($cache_key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $info = ['asn' => 'Desconocido', 'isp' => 'Desconocido', 'country' => 'Desconocido', 'abuse' => 'Sin API Key'];
+        $res = wp_remote_get("http://ip-api.com{$ip}?fields=status,country,city,isp,as", ['timeout' => 5]);
+        if (!is_wp_error($res) && wp_remote_retrieve_response_code($res) === 200) {
+            $data = json_decode(wp_remote_retrieve_body($res), true);
+            if (($data['status'] ?? '') === 'success') {
+                $info['asn'] = !empty($data['as']) ? $data['as'] : 'Sin ASN';
+                $info['isp'] = !empty($data['isp']) ? $data['isp'] : 'Desconocido';
+                $info['country'] = trim(($data['city'] ?? '') . ', ' . ($data['country'] ?? ''), ', ');
+            }
+        }
+
+        $api_key = trim((string)get_option('mcl_abuseipdb_key', ''));
+        if ($api_key !== '') {
+            $ab = wp_remote_get("https://abuseipdb.com" . urlencode($ip) . "&maxAgeInDays=90", [
+                'timeout' => 5,
+                'headers' => ['Key' => $api_key, 'Accept' => 'application/json']
+            ]);
+            if (!is_wp_error($ab) && wp_remote_retrieve_response_code($ab) === 200) {
+                $ab_data = json_decode(wp_remote_retrieve_body($ab), true);
+                if (isset($ab_data['data']['abuseConfidenceScore'])) {
+                    $score = intval($ab_data['data']['abuseConfidenceScore']);
+                    $reports = intval($ab_data['data']['totalReports'] ?? 0);
+                    $info['abuse'] = "{$score}% ({$reports} reportes)";
+                }
+            }
+        }
+
+        set_transient($cache_key, $info, DAY_IN_SECONDS);
+        return $info;
     }
 
     public function crear_menu_admin() {
@@ -145,7 +198,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.10)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.11)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];

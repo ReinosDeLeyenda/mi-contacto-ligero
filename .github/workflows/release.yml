@@ -1,40 +1,56 @@
-name: Build and Release Plugin
+name: Release on Version Bump
 
 on:
   push:
     branches:
       - main
       - master
-    paths:
-      - 'mi-contacto-ligero.php'
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build-and-release:
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
 
-      - name: Extract version
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check if Version header is new
         id: ver
         run: |
-          VERSION=$(grep -i "Version:" mi-contacto-ligero.php | head -n 1 | sed -E 's/.*Version:[[:space:]]*([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/')
+          VERSION=$(grep -oE 'Version:\s*[0-9]+(\.[0-9]+)+' mi-contacto-ligero.php | head -n1 | grep -oE '[0-9]+(\.[0-9]+)+')
+          if [ -z "$VERSION" ]; then
+            echo "No valid Version header found in mi-contacto-ligero.php"
+            exit 1
+          fi
+          TAG="v$VERSION"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
 
-      - name: Package ZIP
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists. Skipping release."
+            echo "should_release=false" >> $GITHUB_OUTPUT
+          else
+            echo "New version $TAG detected! Preparing release."
+            echo "should_release=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build clean plugin ZIP
+        if: steps.ver.outputs.should_release == 'true'
         run: |
           mkdir -p build/mi-contacto-ligero
-          cp mi-contacto-ligero.php build/mi-contacto-ligero/
-          cd build
-          zip -r ../mi-contacto-ligero.zip mi-contacto-ligero/
+          rsync -av --exclude='build' --exclude='.git' --exclude='.github' --exclude='.gitignore' --exclude-from='.gitignore' ./ build/mi-contacto-ligero/
+          cd build && zip -r ../mi-contacto-ligero.zip mi-contacto-ligero
 
       - name: Create GitHub Release
+        if: steps.ver.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Release v${{ steps.ver.outputs.version }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "Release ${{ steps.ver.outputs.tag }}"
+          body: "${{ github.event.head_commit.message }}"
           files: mi-contacto-ligero.zip
-          generate_release_notes: true

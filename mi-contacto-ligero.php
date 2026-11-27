@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com/ReinosDeLeyenda/mi-contacto-ligero
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.8
+ * Version: 1.0.9
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.8)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.9)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -164,7 +164,7 @@ class Mi_Contacto_Ligero {
 #mcl-campos-table th:nth-child(4){width:19%;}
 #mcl-campos-table th:nth-child(5){width:7%;}
 #mcl-campos-table th:nth-child(6){width:5%;text-align:center;}
-#mcl-campos-table input, #mcl-campos-table select, #mcl-campos-table textarea{width:100%;box-sizing:border-box;} #mcl-campos-table input:disabled, #mcl-campos-table select:disabled{opacity:0.35;cursor:not-allowed;} #mcl-campos-table td{vertical-align:middle;}
+#mcl-campos-table input, #mcl-campos-table select, #mcl-campos-table textarea{width:100%;box-sizing:border-box;} #mcl-campos-table textarea{height:36px;min-height:36px;overflow:hidden;resize:none;transition:height .18s ease;} #mcl-campos-table textarea:focus{height:110px;overflow:auto;resize:vertical;} #mcl-campos-table input:disabled, #mcl-campos-table select:disabled{opacity:0.35;cursor:not-allowed;} #mcl-campos-table td{vertical-align:middle;}
 .mcl-tip{position:relative;display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#2271b1;color:#fff;font-size:11px;font-weight:700;cursor:help;margin-left:4px;}
 .mcl-tip:hover::after{content:attr(data-tip);position:absolute;bottom:135%;left:50%;transform:translateX(-50%);background:#1d2327;color:#fff;padding:8px 10px;border-radius:5px;font-size:12px;font-weight:400;line-height:1.4;white-space:normal;width:230px;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,0.45);border:1px solid #3c434a;pointer-events:none;text-align:left;}
 .mcl-tip:hover::before{content:"";position:absolute;bottom:115%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#1d2327;z-index:99999;}
@@ -184,7 +184,7 @@ class Mi_Contacto_Ligero {
                 foreach ($tipos as $val=>$nom) {
                     echo '<option value="' . $val . '" ' . selected($c['type'], $val, false) . '>' . $nom . '</option>';
                 }
-                echo '</select></td><td><textarea name="campo_ph[]" rows="' . ($c['type'] === 'info' ? '3' : '1') . '" style="resize:vertical;min-height:' . ($c['type'] === 'info' ? '76px' : '34px') . ';">' . esc_textarea($c['placeholder'] ?? '') . '</textarea></td>';
+                echo '</select></td><td><textarea name="campo_ph[]" rows="1">' . esc_textarea($c['placeholder'] ?? '') . '</textarea></td>';
                 $ch_val = is_array($c['choices'] ?? '') ? '' : ($c['choices'] ?? '');
                 echo '<td><input type="text" name="campo_choices[]" value="' . esc_attr($ch_val) . '" ' . ($c['type'] !== 'select' ? 'disabled placeholder="Solo Select"' : 'placeholder="Opción 1, Opción 2"') . '></td>';
                 echo '<td><select name="campo_req[]"><option value="1" ' . selected(!empty($c['required']), true, false) . '>Sí</option>';
@@ -202,7 +202,7 @@ function mclToggleRow(sel){
     const ph = tr.querySelector("textarea[name=\"campo_ph[]\"]");
     const rq = tr.querySelector("select[name=\"campo_req[]\"]");
     if(ch){ ch.disabled = !isSelect; ch.placeholder = isSelect ? "Opción 1, Opción 2" : "Solo Select"; if(!isSelect) ch.value = ""; }
-    if(ph){ ph.rows = isInfo ? 3 : 1; ph.style.minHeight = isInfo ? "76px" : "34px"; }
+    
     if(rq){ rq.disabled = isInfo; if(isInfo) rq.value = "0"; }
 }
 function mclAddRow(){

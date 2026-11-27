@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0
+ * Version: 1.0.2
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.2)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -156,7 +156,15 @@ class Mi_Contacto_Ligero {
             $gdpr_val = $f['texto_gdpr'] ?? 'He leído y acepto la política de privacidad (GDPR).';
             echo '<tr><th>Texto GDPR</th><td><input type="text" name="texto_gdpr" value="' . esc_attr($gdpr_val) . '" class="large-text"></td></tr>';
             echo '</table><h3>Campos</h3><table class="widefat striped" id="mcl-campos-table">';
-            echo '<thead><tr><th>Etiqueta</th><th>Tipo</th><th>Placeholder</th><th>Opciones</th><th>Req</th><th></th></tr></thead><tbody>';
+            echo '<style>.mcl-tip{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:#2271b1;color:#fff;font-size:11px;font-weight:700;cursor:help;margin-left:4px;}</style>
+<thead><tr>
+<th>Etiqueta <span class="mcl-tip" title="Título visible encima del campo (y nombre del dato que recibirás en el correo).">?</span></th>
+<th>Tipo <span class="mcl-tip" title="Formato del campo: Texto, Email, Área de texto grande, Desplegable (Select) o Texto informativo de solo lectura.">?</span></th>
+<th>Placeholder / Contenido <span class="mcl-tip" title="Texto de ejemplo dentro de la caja antes de escribir. Si el tipo es \'Texto informativo\', escribe aquí el texto o HTML que leerán los usuarios.">?</span></th>
+<th>Opciones (Select) <span class="mcl-tip" title="Solo para campos tipo \'Select\': escribe las opciones del desplegable separadas por comas (Ej: Duda, Bug, Donación).">?</span></th>
+<th>Req <span class="mcl-tip" title="Si marcas \'Sí\', el usuario no podrá enviar el formulario sin rellenar este campo.">?</span></th>
+<th></th>
+</tr></thead><tbody>';
             foreach ($f['campos'] as $c) {
                 echo '<tr><td><input type="text" name="campo_label[]" value="' . esc_attr($c['label']) . '" required></td>';
                 echo '<td><select name="campo_type[]">';
@@ -363,7 +371,7 @@ add_filter('pre_set_site_transient_update_plugins', function($transient) {
     if (empty($transient->checked)) return $transient;
     $plugin_slug = plugin_basename(__FILE__);
     $slug = dirname($plugin_slug);
-    $current_ver = $transient->checked[$plugin_slug] ?? '1.0';
+    $current_ver = $transient->checked[$plugin_slug] ?? '1.0.1';
     $release = mcl_get_github_latest_release();
 
     if ($release && !empty($release['zip_url'])) {
@@ -389,7 +397,7 @@ add_filter('site_transient_update_plugins', function($transient) {
     if (empty($transient->response[$plugin_slug]) && empty($transient->no_update[$plugin_slug])) {
         $transient->no_update[$plugin_slug] = (object)[
             'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
-            'new_version' => $transient->checked[$plugin_slug] ?? '1.0', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
+            'new_version' => $transient->checked[$plugin_slug] ?? '1.0.1', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
             'package' => '', 'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
         ];
     }
@@ -446,7 +454,7 @@ add_action('admin_init', function() {
     wp_update_plugins();
 
     $plugin_data = get_plugin_data(__FILE__);
-    $current_ver = $plugin_data['Version'] ?? '1.0';
+    $current_ver = $plugin_data['Version'] ?? '1.0.1';
     $release = mcl_get_github_latest_release();
 
     if (!$release) {

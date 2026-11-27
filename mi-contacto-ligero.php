@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.2)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.3)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -156,13 +156,17 @@ class Mi_Contacto_Ligero {
             $gdpr_val = $f['texto_gdpr'] ?? 'He leído y acepto la política de privacidad (GDPR).';
             echo '<tr><th>Texto GDPR</th><td><input type="text" name="texto_gdpr" value="' . esc_attr($gdpr_val) . '" class="large-text"></td></tr>';
             echo '</table><h3>Campos</h3><table class="widefat striped" id="mcl-campos-table">';
-            echo '<style>.mcl-tip{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:#2271b1;color:#fff;font-size:11px;font-weight:700;cursor:help;margin-left:4px;}</style>
+            echo '<style>
+.mcl-tip{position:relative;display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#2271b1;color:#fff;font-size:11px;font-weight:700;cursor:help;margin-left:4px;}
+.mcl-tip:hover::after{content:attr(data-tip);position:absolute;bottom:135%;left:50%;transform:translateX(-50%);background:#1d2327;color:#fff;padding:8px 10px;border-radius:5px;font-size:12px;font-weight:400;line-height:1.4;white-space:normal;width:230px;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,0.45);border:1px solid #3c434a;pointer-events:none;text-align:left;}
+.mcl-tip:hover::before{content:"";position:absolute;bottom:115%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#1d2327;z-index:99999;}
+</style>
 <thead><tr>
-<th>Etiqueta <span class="mcl-tip" title="Título visible encima del campo (y nombre del dato que recibirás en el correo).">?</span></th>
-<th>Tipo <span class="mcl-tip" title="Formato del campo: Texto, Email, Área de texto grande, Desplegable (Select) o Texto informativo de solo lectura.">?</span></th>
-<th>Placeholder / Contenido <span class="mcl-tip" title="Texto de ejemplo dentro de la caja antes de escribir. Si el tipo es \'Texto informativo\', escribe aquí el texto o HTML que leerán los usuarios.">?</span></th>
-<th>Opciones (Select) <span class="mcl-tip" title="Solo para campos tipo \'Select\': escribe las opciones del desplegable separadas por comas (Ej: Duda, Bug, Donación).">?</span></th>
-<th>Req <span class="mcl-tip" title="Si marcas \'Sí\', el usuario no podrá enviar el formulario sin rellenar este campo.">?</span></th>
+<th>Etiqueta <span class="mcl-tip" data-tip="Título visible encima del campo (y nombre del dato que recibirás en el correo).">?</span></th>
+<th>Tipo <span class="mcl-tip" data-tip="Formato del campo: Texto, Email, Área de texto, Select (desplegable) o Texto informativo de solo lectura.">?</span></th>
+<th>Placeholder / Contenido <span class="mcl-tip" data-tip="Texto de ejemplo dentro de la caja. Si el tipo es Texto informativo, escribe aquí el texto o HTML que leerán los usuarios.">?</span></th>
+<th>Opciones (Select) <span class="mcl-tip" data-tip="Solo para campos tipo Select: escribe las opciones del desplegable separadas por comas (Ej: Duda, Bug, Donación).">?</span></th>
+<th>Req <span class="mcl-tip" data-tip="Si marcas Sí, el usuario no podrá enviar el formulario sin rellenar este campo.">?</span></th>
 <th></th>
 </tr></thead><tbody>';
             foreach ($f['campos'] as $c) {

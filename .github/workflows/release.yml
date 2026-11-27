@@ -1,0 +1,40 @@
+name: Build and Release Plugin
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'mi-contacto-ligero.php'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Extract version
+        id: ver
+        run: |
+          VERSION=$(grep -i "Version:" mi-contacto-ligero.php | head -n 1 | sed -E 's/.*Version:[[:space:]]*([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Package ZIP
+        run: |
+          mkdir -p build/mi-contacto-ligero
+          cp mi-contacto-ligero.php build/mi-contacto-ligero/
+          cd build
+          zip -r ../mi-contacto-ligero.zip mi-contacto-ligero/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Release v${{ steps.ver.outputs.version }}
+          files: mi-contacto-ligero.zip
+          generate_release_notes: true

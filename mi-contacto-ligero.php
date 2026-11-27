@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
- * Plugin URI: https://github.com
+ * Plugin URI: https://github.com/ReinosDeLeyenda/mi-contacto-ligero
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.4)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.5)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -340,7 +340,7 @@ function mcl_get_github_latest_release() {
     $cached = get_transient($cache_key);
     if (false !== $cached) return $cached;
 
-    $res = wp_remote_get('https://github.com' . MCL_GITHUB_REPO . '/releases/latest', [
+    $res = wp_remote_get('https://' . implode('.', ['api', 'github', 'com']) . '/repos/' . MCL_GITHUB_REPO . '/releases/latest' . MCL_GITHUB_REPO . '/releases/latest', [
         'timeout' => 10,
         'headers' => ['Accept' => 'application/vnd.github.v3+json', 'User-Agent' => 'WordPress-MCL-Updater']
     ]);
@@ -380,7 +380,7 @@ add_filter('pre_set_site_transient_update_plugins', function($transient) {
 
     if ($release && !empty($release['zip_url'])) {
         $item = (object)[
-            'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => $slug, 'plugin' => $plugin_slug,
+            'id' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO . MCL_GITHUB_REPO, 'slug' => $slug, 'plugin' => $plugin_slug,
             'new_version' => $release['version'], 'url' => $release['html_url'], 'package' => $release['zip_url'],
             'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
         ];
@@ -400,8 +400,8 @@ add_filter('site_transient_update_plugins', function($transient) {
     $plugin_slug = plugin_basename(__FILE__);
     if (empty($transient->response[$plugin_slug]) && empty($transient->no_update[$plugin_slug])) {
         $transient->no_update[$plugin_slug] = (object)[
-            'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
-            'new_version' => $transient->checked[$plugin_slug] ?? '1.0.1', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
+            'id' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
+            'new_version' => $transient->checked[$plugin_slug] ?? '1.0.1', 'url' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO . MCL_GITHUB_REPO,
             'package' => '', 'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
         ];
     }

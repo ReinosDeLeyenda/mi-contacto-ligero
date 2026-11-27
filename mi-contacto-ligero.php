@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com/ReinosDeLeyenda/mi-contacto-ligero
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.9
+ * Version: 1.0.10
  * Author: Reinos de Leyenda
  */
 
@@ -120,6 +120,11 @@ class Mi_Contacto_Ligero {
             }
         }
 
+        if (isset($_POST['mcl_save_abuse_key']) && check_admin_referer('mcl_abuse_nonce')) {
+            update_option('mcl_abuseipdb_key', sanitize_text_field($_POST['mcl_abuseipdb_key'] ?? ''));
+            echo '<div class="notice notice-success"><p>API Key de AbuseIPDB guardada.</p></div>';
+        }
+
         if (isset($_POST['mcl_test_mail']) && check_admin_referer('mcl_test_nonce')) {
             $test_to = sanitize_email($_POST['test_email_to']);
             $ok = $this->enviar_correo_seguro($test_to, 'Prueba - Reinos de Leyenda', 'Correo de prueba OK.');
@@ -140,7 +145,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.9)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.10)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -261,13 +266,10 @@ function mclAddRow(){
         $formularios = get_option($this->option_name, []);
         if (!isset($formularios[$form_id])) return;
 
-        if (!empty($_POST['mcl_no_me_actives'])) {
-            $ip = $this->obtener_ip();
-            $bloqueadas = get_option($this->blocked_ips_option, []);
-            if (!in_array($ip, $bloqueadas)) {
-                $bloqueadas[] = $ip;
-                update_option($this->blocked_ips_option, $bloqueadas);
-            }
+        // 1. Honeypot o envio ultra-rapido (< 3 segundos) -> bot automatizado
+        $ts = isset($_POST['mcl_ts']) ? intval($_POST['mcl_ts']) : 0;
+        if (!empty($_POST['mcl_no_me_actives']) || ($ts > 0 && (time() - $ts) < 3)) {
+            $this->bloquear_ip_actual('Honeypot / Tiempo');
             wp_die('Error de validación.', 'Error', ['response' => 403]);
         }
 
@@ -277,16 +279,45 @@ function mclAddRow(){
         }
 
         $config = $formularios[$form_id];
+        $tipos_por_label = [];
+        foreach ($config['campos'] as $c_def) {
+            $tipos_por_label[$c_def['label'] ?? ''] = $c_def['type'] ?? 'text';
+        }
+
         $cuerpo = "Nuevo mensaje desde: " . $config['titulo'] . "\n\n";
         $reply_to = '';
 
         if (!empty($_POST['mcl_campos']) && is_array($_POST['mcl_campos'])) {
             foreach ($_POST['mcl_campos'] as $etiqueta => $valor) {
                 $val = is_array($valor) ? implode(', ', array_map('sanitize_text_field', $valor)) : sanitize_textarea_field($valor);
+                $tipo_campo = $tipos_por_label[$etiqueta] ?? 'text';
+
+                // 2. Bloquear bots que pegan URLs o la propia web en campos que no son textarea ni url
+                if (!in_array($tipo_campo, ['textarea', 'url'], true) && preg_match('#(https?://|www\.|reinosdeleyenda\.org)#i', $val)) {
+                    $this->bloquear_ip_actual('URL inyectada en campo: ' . $etiqueta);
+                    wp_die('Contenido no permitido.', 'Bloqueado', ['response' => 403]);
+                }
+
                 $cuerpo .= sanitize_text_field($etiqueta) . ":\n" . $val . "\n\n";
                 if (is_email($val)) $reply_to = $val;
             }
         }
+
+        // 3. Añadir informacion tecnica de origen (IP, ASN, AbuseIPDB) al correo
+        $ip = $this->obtener_ip();
+        $intel = $this->consultar_intel_ip($ip);
+        $ip2loc_base = 'https://ip2location.com';
+        $abuse_base  = 'https://abuseipdb.com';
+
+        $cuerpo .= "----------------------------------------\n";
+        $cuerpo .= "INFORMACIÓN TÉCNICA DE ORIGEN:\n";
+        $cuerpo .= "IP de origen: {$ip}\n";
+        $cuerpo .= "Ubicación: {$intel['country']}\n";
+        $cuerpo .= "ASN / Red: {$intel['asn']} ({$intel['isp']})\n";
+        $cuerpo .= "AbuseIPDB Rating: {$intel['abuse']}\n";
+        $cuerpo .= "Consultar AbuseIPDB: {$abuse_base}/check/{$ip}\n";
+        $cuerpo .= "Consultar IP2Location: {$ip2loc_base}/demo/{$ip}\n";
+        $cuerpo .= "----------------------------------------\n";
 
         $enviado = $this->enviar_correo_seguro($config['email_destino'], $config['asunto'], $cuerpo, $reply_to);
 
@@ -297,7 +328,6 @@ function mclAddRow(){
             set_transient('mcl_msg_' . $form_id, ['tipo' => 'error', 'texto' => 'Error al enviar el mensaje' . $err], 30);
         }
     }
-
     public function renderizar_formulario($atts) {
         $atts = shortcode_atts(['id' => 0], $atts);
         $form_id = intval($atts['id']);
@@ -353,6 +383,7 @@ function mclAddRow(){
         }
 
         $texto_gdpr = $config['texto_gdpr'] ?? 'He leído y acepto la política de privacidad (GDPR).';
+        $html .= '<input type="hidden" name="mcl_ts" value="' . esc_attr(time()) . '">';
         $html .= '<div class="mcl-hp-wrap"><label for="mcl_hp_' . $form_id . '">No me actives</label><input type="checkbox" id="mcl_hp_' . $form_id . '" name="mcl_no_me_actives" value="1" tabindex="-1" autocomplete="off"></div>';
         $html .= '<div class="mcl-gdpr"><input type="checkbox" id="mcl_gdpr_' . $form_id . '" name="mcl_gdpr" value="1" required><label for="mcl_gdpr_' . $form_id . '">' . wp_kses_post($texto_gdpr) . ' *</label></div>';
         $html .= '<button type="submit" class="mcl-btn">Enviar mensaje</button></form>';
@@ -403,7 +434,7 @@ add_filter('pre_set_site_transient_update_plugins', function($transient) {
     if (empty($transient->checked)) return $transient;
     $plugin_slug = plugin_basename(__FILE__);
     $slug = dirname($plugin_slug);
-    $current_ver = $transient->checked[$plugin_slug] ?? 'System.Collections.Hashtable';
+    $current_ver = $transient->checked[$plugin_slug] ?? '1.0.9';
     $release = mcl_get_github_latest_release();
 
     if ($release && !empty($release['zip_url'])) {
@@ -429,7 +460,7 @@ add_filter('site_transient_update_plugins', function($transient) {
     if (empty($transient->response[$plugin_slug]) && empty($transient->no_update[$plugin_slug])) {
         $transient->no_update[$plugin_slug] = (object)[
             'id' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
-            'new_version' => $transient->checked[$plugin_slug] ?? 'System.Collections.Hashtable', 'url' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO,
+            'new_version' => $transient->checked[$plugin_slug] ?? '1.0.9', 'url' => 'https://' . implode('.', ['github', 'com']) . '/' . MCL_GITHUB_REPO,
             'package' => '', 'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
         ];
     }
@@ -486,7 +517,7 @@ add_action('admin_init', function() {
     wp_update_plugins();
 
     $plugin_data = get_plugin_data(__FILE__);
-    $current_ver = $plugin_data['Version'] ?? 'System.Collections.Hashtable';
+    $current_ver = $plugin_data['Version'] ?? '1.0.9';
     $release = mcl_get_github_latest_release();
 
     if (!$release) {

@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 2.0.2
+ * Version: 2.0.4
  * Author: Reinos de Leyenda
  */
 
@@ -69,7 +69,7 @@ class Mi_Contacto_Ligero {
                         if ($t === 'gdpr-checkbox' || $t === 'checkbox') continue;
                         $campos_limpios[] = [
                             'label' => $f['label'] ?? 'Campo',
-                            'type' => in_array($t, ['email', 'textarea', 'select', 'tel', 'number', 'url']) ? $t : 'text',
+                            'type' => in_array($t, ['email', 'textarea', 'select', 'tel', 'number', 'url', 'info']) ? $t : 'text',
                             'required' => !empty($f['required']) ? 1 : 0,
                             'placeholder' => $f['placeholder'] ?? '',
                             'choices' => !empty($f['choices']) ? implode(', ', array_column($f['choices'], 'label')) : ''
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v2.0.2)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v2.0.4)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -160,7 +160,7 @@ class Mi_Contacto_Ligero {
             foreach ($f['campos'] as $c) {
                 echo '<tr><td><input type="text" name="campo_label[]" value="' . esc_attr($c['label']) . '" required></td>';
                 echo '<td><select name="campo_type[]">';
-                $tipos = ['text'=>'Texto','email'=>'Email','textarea'=>'Área texto','select'=>'Select','tel'=>'Tel','number'=>'Num'];
+                $tipos = ['text'=>'Texto','email'=>'Email','textarea'=>'Área texto','select'=>'Select','tel'=>'Tel','number'=>'Num','info'=>'Texto informativo'];
                 foreach ($tipos as $val=>$nom) {
                     echo '<option value="' . $val . '" ' . selected($c['type'], $val, false) . '>' . $nom . '</option>';
                 }
@@ -292,7 +292,10 @@ class Mi_Contacto_Ligero {
             $ph = esc_attr($campo['placeholder'] ?? '');
             $html .= '<div class="mcl-field"><label>' . esc_html($label) . ($req ? ' *' : '') . '</label>';
 
-            if ($tipo === 'textarea') {
+            if ($tipo === 'info') {
+                $html .= '<div class="mcl-info" style="background:rgba(255,255,255,0.06);border-left:3px solid #2271b1;padding:10px 14px;border-radius:4px;line-height:1.5;">' . nl2br(wp_kses_post($campo['placeholder'] ?? '')) . '</div></div>';
+                continue;
+            } elseif ($tipo === 'textarea') {
                 $html .= '<textarea name="mcl_campos[' . esc_attr($label) . ']" rows="5" placeholder="' . $ph . '" ' . $req . '></textarea>';
             } elseif ($tipo === 'select' && !empty($campo['choices'])) {
                 $opciones = is_array($campo['choices']) ? array_column($campo['choices'], 'label') : explode(',', $campo['choices']);

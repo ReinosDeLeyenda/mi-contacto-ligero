@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 2.0.5
+ * Version: 1.0
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v2.0.5)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -363,7 +363,7 @@ add_filter('pre_set_site_transient_update_plugins', function($transient) {
     if (empty($transient->checked)) return $transient;
     $plugin_slug = plugin_basename(__FILE__);
     $slug = dirname($plugin_slug);
-    $current_ver = $transient->checked[$plugin_slug] ?? '2.0.4';
+    $current_ver = $transient->checked[$plugin_slug] ?? '1.0';
     $release = mcl_get_github_latest_release();
 
     if ($release && !empty($release['zip_url'])) {
@@ -389,7 +389,7 @@ add_filter('site_transient_update_plugins', function($transient) {
     if (empty($transient->response[$plugin_slug]) && empty($transient->no_update[$plugin_slug])) {
         $transient->no_update[$plugin_slug] = (object)[
             'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
-            'new_version' => $transient->checked[$plugin_slug] ?? '2.0.4', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
+            'new_version' => $transient->checked[$plugin_slug] ?? '1.0', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
             'package' => '', 'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
         ];
     }
@@ -446,7 +446,7 @@ add_action('admin_init', function() {
     wp_update_plugins();
 
     $plugin_data = get_plugin_data(__FILE__);
-    $current_ver = $plugin_data['Version'] ?? '2.0.4';
+    $current_ver = $plugin_data['Version'] ?? '1.0';
     $release = mcl_get_github_latest_release();
 
     if (!$release) {

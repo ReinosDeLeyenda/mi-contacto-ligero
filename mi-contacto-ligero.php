@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com/ReinosDeLeyenda/mi-contacto-ligero
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Author: Reinos de Leyenda
  */
 
@@ -140,13 +140,13 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.5)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v1.0.6)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
             echo '<p><a href="' . admin_url('admin.php?page=mi-contacto-ligero') . '" class="button">&larr; Volver</a></p>';
             echo '<h2>Editando: ' . esc_html($f['titulo']) . '</h2>';
-            echo '<form method="post" style="background:#fff;padding:20px;border:1px solid #ccd0d4;max-width:900px;">';
+            echo '<form method="post" style="background:#fff;padding:20px;border:1px solid #ccd0d4;max-width:100%;width:100%;box-sizing:border-box;">';
             wp_nonce_field('mcl_edit_nonce');
             echo '<input type="hidden" name="edit_id" value="' . $editando_id . '"><table class="form-table">';
             echo '<tr><th>Título</th><td><input type="text" name="titulo" value="' . esc_attr($f['titulo']) . '" class="regular-text"></td></tr>';
@@ -157,6 +157,14 @@ class Mi_Contacto_Ligero {
             echo '<tr><th>Texto GDPR</th><td><input type="text" name="texto_gdpr" value="' . esc_attr($gdpr_val) . '" class="large-text"></td></tr>';
             echo '</table><h3>Campos</h3><table class="widefat striped" id="mcl-campos-table">';
             echo '<style>
+#mcl-campos-table{width:100%;table-layout:fixed;} #mcl-campos-table th:nth-child(1){width:22%;} #mcl-campos-table th:nth-child(2){width:16%;} #mcl-campos-table th:nth-child(3){width:31%;} #mcl-campos-table th:nth-child(4){width:19%;} #mcl-campos-table th:nth-child(5){width:7%;} #mcl-campos-table th:nth-child(6){width:5%;text-align:center;} #mcl-campos-table input, #mcl-campos-table select, #mcl-campos-table textarea{width:100%;box-sizing:border-box;} #mcl-campos-table{width:100%;table-layout:fixed;}
+#mcl-campos-table th:nth-child(1){width:22%;}
+#mcl-campos-table th:nth-child(2){width:16%;}
+#mcl-campos-table th:nth-child(3){width:31%;}
+#mcl-campos-table th:nth-child(4){width:19%;}
+#mcl-campos-table th:nth-child(5){width:7%;}
+#mcl-campos-table th:nth-child(6){width:5%;text-align:center;}
+#mcl-campos-table input, #mcl-campos-table select, #mcl-campos-table textarea{width:100%;box-sizing:border-box;}
 .mcl-tip{position:relative;display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#2271b1;color:#fff;font-size:11px;font-weight:700;cursor:help;margin-left:4px;}
 .mcl-tip:hover::after{content:attr(data-tip);position:absolute;bottom:135%;left:50%;transform:translateX(-50%);background:#1d2327;color:#fff;padding:8px 10px;border-radius:5px;font-size:12px;font-weight:400;line-height:1.4;white-space:normal;width:230px;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,0.45);border:1px solid #3c434a;pointer-events:none;text-align:left;}
 .mcl-tip:hover::before{content:"";position:absolute;bottom:115%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#1d2327;z-index:99999;}
@@ -176,7 +184,7 @@ class Mi_Contacto_Ligero {
                 foreach ($tipos as $val=>$nom) {
                     echo '<option value="' . $val . '" ' . selected($c['type'], $val, false) . '>' . $nom . '</option>';
                 }
-                echo '</select></td><td><input type="text" name="campo_ph[]" value="' . esc_attr($c['placeholder'] ?? '') . '"></td>';
+                echo '</select></td><td><textarea name="campo_ph[]" rows="2" style="resize:vertical;">' . esc_textarea($c['placeholder'] ?? '') . '</textarea></td>';
                 $ch_val = is_array($c['choices'] ?? '') ? '' : ($c['choices'] ?? '');
                 echo '<td><input type="text" name="campo_choices[]" value="' . esc_attr($ch_val) . '"></td>';
                 echo '<td><select name="campo_req[]"><option value="1" ' . selected(!empty($c['required']), true, false) . '>Sí</option>';

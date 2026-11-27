@@ -3,7 +3,7 @@
  * Plugin Name: Mi Contacto Ligero (Reemplazo WPForms)
  * Plugin URI: https://github.com
  * Description: Reemplaza WPForms con editor visual, GDPR, Honeypot con bloqueo de IP y diagnóstico de correo.
- * Version: 2.0.4
+ * Version: 2.0.5
  * Author: Reinos de Leyenda
  */
 
@@ -140,7 +140,7 @@ class Mi_Contacto_Ligero {
 
         $ips = get_option($this->blocked_ips_option, []);
         $editando_id = isset($_GET['editar']) ? intval($_GET['editar']) : 0;
-        echo '<div class="wrap"><h1>Mi Contacto Ligero (v2.0.4)</h1>';
+        echo '<div class="wrap"><h1>Mi Contacto Ligero (v2.0.5)</h1>';
 
         if ($editando_id && isset($formularios[$editando_id])) {
             $f = $formularios[$editando_id];
@@ -321,24 +321,158 @@ class Mi_Contacto_Ligero {
 }
 new Mi_Contacto_Ligero();
 
-add_filter('pre_set_site_transient_update_plugins', function($transient) {
-    if (empty($transient->checked)) return $transient;
-    $slug = plugin_basename(__FILE__);
-    $cur  = $transient->checked[$slug] ?? '2.0.2';
-    $res  = wp_remote_get('https://github.com', [
+define('MCL_GITHUB_REPO', 'ReinosDeLeyenda/mi-contacto-ligero');
+
+function mcl_get_github_latest_release() {
+    $cache_key = 'mcl_gh_release_' . md5(MCL_GITHUB_REPO);
+    $cached = get_transient($cache_key);
+    if (false !== $cached) return $cached;
+
+    $res = wp_remote_get('https://github.com' . MCL_GITHUB_REPO . '/releases/latest', [
         'timeout' => 10,
         'headers' => ['Accept' => 'application/vnd.github.v3+json', 'User-Agent' => 'WordPress-MCL-Updater']
     ]);
-    if (!is_wp_error($res) && 200 === wp_remote_retrieve_response_code($res)) {
-        $body = json_decode(wp_remote_retrieve_body($res), true);
-        $ver  = ltrim((string)($body['tag_name'] ?? ''), 'vV');
-        $zip  = $body['assets']['browser_download_url'] ?? ($body['zipball_url'] ?? '');
-        if ($ver && $zip && version_compare($ver, $cur, '>')) {
-            $transient->response[$slug] = (object)[
-                'slug' => dirname($slug), 'plugin' => $slug, 'new_version' => $ver,
-                'url' => $body['html_url'] ?? '', 'package' => $zip
-            ];
+    if (is_wp_error($res) || 200 !== wp_remote_retrieve_response_code($res)) return false;
+
+    $body = json_decode(wp_remote_retrieve_body($res), true);
+    if (empty($body['tag_name'])) return false;
+
+    $zip_url = '';
+    if (!empty($body['assets']) && is_array($body['assets'])) {
+        foreach ($body['assets'] as $asset) {
+            if ('.zip' === substr((string)($asset['name'] ?? ''), -4)) {
+                $zip_url = $asset['browser_download_url'] ?? '';
+                break;
+            }
+        }
+    }
+    if ('' === $zip_url) $zip_url = $body['zipball_url'] ?? '';
+
+    $info = [
+        'version'   => ltrim((string)$body['tag_name'], 'vV'),
+        'zip_url'   => $zip_url,
+        'html_url'  => $body['html_url'] ?? '',
+        'changelog' => $body['body'] ?? '',
+        'published' => $body['published_at'] ?? '',
+    ];
+    set_transient($cache_key, $info, 6 * HOUR_IN_SECONDS);
+    return $info;
+}
+
+add_filter('pre_set_site_transient_update_plugins', function($transient) {
+    if (empty($transient->checked)) return $transient;
+    $plugin_slug = plugin_basename(__FILE__);
+    $slug = dirname($plugin_slug);
+    $current_ver = $transient->checked[$plugin_slug] ?? '2.0.4';
+    $release = mcl_get_github_latest_release();
+
+    if ($release && !empty($release['zip_url'])) {
+        $item = (object)[
+            'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => $slug, 'plugin' => $plugin_slug,
+            'new_version' => $release['version'], 'url' => $release['html_url'], 'package' => $release['zip_url'],
+            'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
+        ];
+        if (version_compare($release['version'], $current_ver, '>')) {
+            $transient->response[$plugin_slug] = $item;
+            unset($transient->no_update[$plugin_slug]);
+        } else {
+            $transient->no_update[$plugin_slug] = $item;
+            unset($transient->response[$plugin_slug]);
         }
     }
     return $transient;
 });
+
+add_filter('site_transient_update_plugins', function($transient) {
+    if (!is_object($transient)) return $transient;
+    $plugin_slug = plugin_basename(__FILE__);
+    if (empty($transient->response[$plugin_slug]) && empty($transient->no_update[$plugin_slug])) {
+        $transient->no_update[$plugin_slug] = (object)[
+            'id' => 'https://github.com' . MCL_GITHUB_REPO, 'slug' => dirname($plugin_slug), 'plugin' => $plugin_slug,
+            'new_version' => $transient->checked[$plugin_slug] ?? '2.0.4', 'url' => 'https://github.com' . MCL_GITHUB_REPO,
+            'package' => '', 'requires' => '6.0', 'requires_php' => '7.4', 'tested' => get_bloginfo('version'),
+        ];
+    }
+    return $transient;
+});
+
+add_filter('auto_update_plugin', function($update, $item) {
+    $plugin_slug = plugin_basename(__FILE__);
+    if (isset($item->plugin) && $item->plugin === $plugin_slug) {
+        return in_array($plugin_slug, (array)get_site_option('auto_update_plugins', []), true);
+    }
+    return $update;
+}, 10, 2);
+
+add_filter('plugins_api', function($res, $action, $args) {
+    $folder = basename(__DIR__);
+    if ('plugin_information' !== $action || ($args->slug ?? '') !== $folder) return $res;
+    $release = mcl_get_github_latest_release();
+    if (!$release) return $res;
+    return (object)[
+        'name' => 'Mi Contacto Ligero', 'slug' => $folder, 'version' => $release['version'],
+        'homepage' => $release['html_url'], 'download_link' => $release['zip_url'], 'last_updated' => $release['published'],
+        'sections' => ['changelog' => nl2br(esc_html($release['changelog']))],
+    ];
+}, 10, 3);
+
+add_filter('upgrader_source_selection', function($source, $remote_source, $upgrader, $hook_extra) {
+    $plugin_slug = plugin_basename(__FILE__);
+    if (($hook_extra['plugin'] ?? '') !== $plugin_slug) return $source;
+    $desired = trailingslashit($remote_source) . dirname($plugin_slug);
+    if (untrailingslashit($source) !== $desired) {
+        global $wp_filesystem;
+        if ($wp_filesystem && $wp_filesystem->move($source, $desired)) return trailingslashit($desired);
+    }
+    return $source;
+}, 10, 4);
+
+add_action('delete_site_transient_update_plugins', function() {
+    delete_transient('mcl_gh_release_' . md5(MCL_GITHUB_REPO));
+});
+
+add_filter('plugin_action_links_' . plugin_basename(__FILE__), function($links) {
+    $url = wp_nonce_url(admin_url('plugins.php?mcl_force_update_check=1'), 'mcl_force_update_nonce');
+    $links[] = '<a href="' . esc_url($url) . '">Buscar actualizaciones</a>';
+    $links[] = '<a href="' . esc_url(admin_url('admin.php?page=mi-contacto-ligero')) . '"><strong>Ajustes</strong></a>';
+    return $links;
+});
+
+add_action('admin_init', function() {
+    if (!isset($_GET['mcl_force_update_check']) || !current_user_can('update_plugins')) return;
+    check_admin_referer('mcl_force_update_nonce');
+    delete_transient('mcl_gh_release_' . md5(MCL_GITHUB_REPO));
+    delete_site_transient('update_plugins');
+    wp_update_plugins();
+
+    $plugin_data = get_plugin_data(__FILE__);
+    $current_ver = $plugin_data['Version'] ?? '2.0.4';
+    $release = mcl_get_github_latest_release();
+
+    if (!$release) {
+        set_transient('mcl_manual_update_notice', ['type' => 'error', 'msg' => 'No se pudo conectar con GitHub (o aún no hay releases publicadas).'], 60);
+    } elseif (version_compare($release['version'], $current_ver, '>')) {
+        set_transient('mcl_manual_update_notice', ['type' => 'warning', 'msg' => sprintf('¡Nueva versión disponible: <strong>%s</strong> (tienes la %s)! Puedes actualizar directamente desde la lista de plugins.', esc_html($release['version']), esc_html($current_ver))], 60);
+    } else {
+        set_transient('mcl_manual_update_notice', ['type' => 'success', 'msg' => sprintf('El plugin está actualizado a la última versión (<strong>%s</strong>).', esc_html($current_ver))], 60);
+    }
+    wp_safe_redirect(admin_url('plugins.php'));
+    exit;
+});
+
+add_action('admin_notices', function() {
+    $notice = get_transient('mcl_manual_update_notice');
+    if (!$notice) return;
+    delete_transient('mcl_manual_update_notice');
+    printf('<div class="notice notice-%s is-dismissible"><p><strong>Mi Contacto Ligero:</strong> %s</p></div>', esc_attr($notice['type']), wp_kses_post($notice['msg']));
+});
+
+add_filter('plugin_auto_update_setting_html', function($html, $plugin_file) {
+    $slug = plugin_basename(__FILE__);
+    if ($plugin_file !== $slug || !current_user_can('update_plugins')) return $html;
+    $enabled = in_array($slug, (array)get_site_option('auto_update_plugins', []), true);
+    $action = $enabled ? 'disable-auto-update' : 'enable-auto-update';
+    $text = $enabled ? 'Desactivar las actualizaciones automáticas' : 'Activar las actualizaciones automáticas';
+    $url = wp_nonce_url(admin_url('plugins.php?action=' . $action . '&plugin=' . rawurlencode($slug)), 'updates');
+    return '<a href="' . esc_url($url) . '" class="toggle-auto-update aria-button-if-js" data-wp-action="' . esc_attr($enabled ? 'disable' : 'enable') . '"><span class="dashicons dashicons-update spin hidden" aria-hidden="true"></span><span class="label">' . esc_html($text) . '</span></a>';
+}, 10, 2);
